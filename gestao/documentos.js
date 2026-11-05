@@ -535,7 +535,9 @@ function declaracaoResponsavel(aluno, menor) {
   return `<p class="f-sec">Declaração do pai, mãe ou responsável legal</p>
   <div class="f-decl">${corpo}
   ${d ? `<ul class="f-aut"><li><span class="qd">X</span><span>${esc(aceite)}</span></li></ul>
-  <p class="f-aut-quando">Aceita no site por ${esc(d.nome)} — CPF ${esc(U.formatarCpf(d.cpf))}, em ${esc(U.dataHoraBR(c.em))}.</p>`
+  <p class="f-aut-quando">${d.presencial
+    ? `Confirmada na academia, com o responsável presente: ${esc(d.nome)} — CPF ${esc(U.formatarCpf(d.cpf))}, em ${esc(U.dataHoraBR(d.em || c.em))}${(d.registrado_por || c.registrado_por) ? ` (registrada por ${esc(d.registrado_por || c.registrado_por)})` : ""}.`
+    : `Aceita no site por ${esc(d.nome)} — CPF ${esc(U.formatarCpf(d.cpf))}, em ${esc(U.dataHoraBR(c.em))}.`}</p>`
     : `<div class="linha"><span>Nome do responsável legal:</span><span style="flex:.55">CPF:</span></div>
   <ul class="f-aut"><li><span class="qd"></span><span>${esc(aceite)}</span></li></ul>`}
   </div>`;

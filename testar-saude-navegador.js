@@ -300,11 +300,15 @@ function certo(nome, cond, detalhe = "") {
     certo("painel: a ficha mostra as respostas gravadas como etiquetas (com a \"Outra\" no campo dela)",
       JSON.stringify(fichaPainel.saude) === JSON.stringify(["Bronquite", "Outra: Usa bombinha"]) && fichaPainel.semTranstornos && fichaPainel.nec === "nao"
       && fichaPainel.outra === "Usa bombinha", JSON.stringify(fichaPainel));
-    /* (1.38.0) cadastro de balcão (sem termo online): a ficha avisa e manda imprimir */
+    /* (1.40.0) cadastro de balcão: o responsável estava presente — o termo já
+       sai ACEITO NA ACADEMIA (até a 1.39 ficava "Sem termo assinado", pedindo
+       uma assinatura que o painel não tinha como registrar) */
     const termoBalcao = await na(`(() => { const t = document.querySelector("#fa-termo"); return t ? { visivel: !t.hidden && t.getBoundingClientRect().height > 0,
-      pendente: !!t.querySelector(".g-termo--pendente"), texto: t.textContent.replace(/\\s+/g, " ").trim() } : null; })()`);
-    certo("painel: criança de balcão — a ficha mostra que NÃO há termo assinado pelo site e orienta a imprimir",
-      termoBalcao && termoBalcao.visivel && termoBalcao.pendente && /Sem termo assinado pelo site/.test(termoBalcao.texto) && /Imprima a Ficha/.test(termoBalcao.texto), JSON.stringify(termoBalcao));
+      ok: !!t.querySelector(".g-termo--ok"), pendente: !!t.querySelector(".g-termo--pendente"), texto: t.textContent.replace(/\\s+/g, " ").trim() } : null; })()`);
+    certo("painel: criança de balcão — o termo aparece CONFIRMADO NA ACADEMIA, com o responsável da ficha",
+      termoBalcao && termoBalcao.visivel && termoBalcao.ok && !termoBalcao.pendente
+      && /Confirmado na academia, com o responsável presente: Zz Qa Resp — CPF 529\.982\.247-25, em \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2} \(registrado por /.test(termoBalcao.texto),
+      JSON.stringify(termoBalcao).slice(0, 260));
     await na(`(() => { const n = document.querySelector("#fa-nascimento"); n.value = "1990-01-01"; n.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
     certo("…e a seção some se a data virar de adulto", await na(`document.querySelector("#fa-termo").hidden`));
     await na(`(() => { const n = document.querySelector("#fa-nascimento"); n.value = "2016-01-01"; n.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
@@ -331,6 +335,53 @@ function certo(nome, cond, detalhe = "") {
       && /Declaro que as informações fornecidas nesta ficha são verdadeiras e completas/.test(termoSite.texto)
       && /Declaro que li e estou ciente das informações acima\./.test(termoSite.texto), termoSite.texto.slice(0, 200));
     certo("…e só para leitura (termo aceito não se edita)", !termoSite.editavel);
+
+    /* (1.40.0) "+ Novo aluno" de criança: ANTES de salvar, a ficha já diz que
+       o termo fica aceito na academia — e não pede assinatura nenhuma */
+    await na(`(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); return true; })()`);
+    /* a ficha anterior ainda está no DOM enquanto a nova carrega: marcá-la é
+       o que garante que a data vai para o formulário NOVO (sem isto a prova
+       falhava de vez em quando, mexendo na ficha velha) */
+    await na(`(() => { const f = document.querySelector("#form-aluno"); if (f) f.dataset.velho = "1"; return true; })()`);
+    await na(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "+ Novo aluno").click()`);
+    await ate(`!!document.querySelector("#form-aluno:not([data-velho]) #fa-nascimento") && document.querySelector("#dlg-aluno").open`, 10000);
+    await na(`(() => { const n = document.querySelector("#fa-nascimento"); n.value = "2017-03-15"; n.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
+    const termoNovo = await na(`(() => { const t = document.querySelector("#fa-termo"); return { visivel: !t.hidden && t.getBoundingClientRect().height > 0,
+      novo: !!t.querySelector('[data-termo="novo"]'), botao: !!t.querySelector("button"), texto: t.textContent.replace(/\\s+/g, " ").trim() }; })()`);
+    certo("painel: + Novo aluno de criança — o termo diz que fica ACEITO NA ACADEMIA ao salvar (sem pedir assinatura)",
+      termoNovo.visivel && termoNovo.novo && !termoNovo.botao && /Ao salvar, a declaração do responsável fica registrada como aceita presencialmente/.test(termoNovo.texto),
+      JSON.stringify(termoNovo).slice(0, 220));
+
+    /* (1.40.0) FICHA ANTIGA sem termo: o botão confirma, com o responsável
+       presente — e a ficha passa a mostrar o termo confirmado */
+    await na(`(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); return true; })()`);
+    const antiga = await api("/api/gestao/alunos", "POST", { sexo: "Feminino", nacionalidade: "Brasileira", mae: "Zz Qa Mãe Antiga", pai: "Não consta",
+      fone1: "(81) 99999-0000", cep: "55038-270", logradouro: "Avenida Caruaru", numero: "579", bairro: "Boa Vista", cidade: "Caruaru", uf: "PE",
+      resp_nome: "Zz Qa Resp Antiga", resp_cpf: "111.444.777-35", resp_rg: "9172964", resp_rg_emissor: "SDS/PE", resp_fone: "(81) 99999-0001",
+      resp_estado_civil: "Casado(a)", resp_profissao: "Comerciante", resp_nacionalidade: "Brasileira",
+      nome: "Zz Qa Ficha Antiga", nascimento: "2015-06-01", saude: "Nenhuma", necessidade: "nao" });
+    {
+      let bd;
+      try { bd = new (require("better-sqlite3"))(path.join(TMP, "data", "site.db")); }
+      catch { const { DatabaseSync } = require("node:sqlite"); bd = new DatabaseSync(path.join(TMP, "data", "site.db")); }
+      bd.prepare("UPDATE g_alunos SET consentimento='' WHERE id=?").run(antiga.j.id);   // como chegam as de antes
+      bd.close();
+    }
+    await na(`document.querySelector('.navbtn[data-p="g-alunos"]').click()`);
+    await ate(`!!document.querySelector('[data-acao="editar"][data-id="${antiga.j.id}"]')`, 15000);
+    await na(`document.querySelector('[data-acao="editar"][data-id="${antiga.j.id}"]').click()`);
+    await ate(`!!document.querySelector('#fa-termo [data-la="termo-presencial"]')`, 10000);
+    certo("painel: ficha antiga de criança — o termo aparece pendente, com o botão de confirmar",
+      await na(`!!document.querySelector("#fa-termo .g-termo--pendente") && /Confirmar: responsável presente e de acordo/.test(document.querySelector('#fa-termo [data-la="termo-presencial"]').textContent)`));
+    await na(`(() => { window.__perg = ""; window.confirm = (m) => { window.__perg = m; return true; };
+      document.querySelector('#fa-termo [data-la="termo-presencial"]').click(); return true; })()`);
+    await ate(`!!document.querySelector("#fa-termo .g-termo--ok")`, 10000);
+    const termoConf = await na(`({ perg: window.__perg, texto: document.querySelector("#fa-termo").textContent.replace(/\\s+/g, " ").trim(),
+      botao: !!document.querySelector('#fa-termo [data-la="termo-presencial"]') })`);
+    certo("…a confirmação pergunta pelo NOME do responsável", /Confirmar que Zz Qa Resp Antiga está presente e aprovou/.test(termoConf.perg), termoConf.perg);
+    certo("…e a ficha passa a mostrar o termo CONFIRMADO NA ACADEMIA, sem o botão",
+      /Confirmado na academia, com o responsável presente: Zz Qa Resp Antiga — CPF 111\.444\.777-35/.test(termoConf.texto) && !termoConf.botao,
+      termoConf.texto.slice(0, 200));
 
     ws.close();
   } catch (e) {

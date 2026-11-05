@@ -5,6 +5,29 @@ Regra: **2ª casa = funcionalidade, 3ª = correção.** A primeira não muda.
 
 ---
 
+## 1.40.0 — 2026-11-05 · Criança cadastrada no painel: o termo do responsável fica aceito na academia
+
+Pedido: "pelo admin, quando o aluno é menor de idade, exige assinatura dos pais mas não faz nada".
+A matrícula pelo site estava certa. No painel, a ficha de toda criança cadastrada pela secretaria
+ficava para sempre em **"Sem termo assinado pelo site — imprima a Ficha"**: uma pendência sem botão
+nenhum para resolver. Num cadastro novo, nem o botão Ficha existe ainda.
+
+- **Cadastro novo de criança no painel: o termo já sai aceito.** O responsável está na academia e
+  aprovou o cadastro, então a declaração dele fica registrada como **aceita presencialmente**,
+  com o nome e o CPF do responsável da ficha, quem da academia cadastrou e quando. Antes de
+  salvar, a ficha já diz isso; depois, mostra "✔ Confirmado na academia, com o responsável presente".
+- **Ficha antiga de criança sem termo** (balcão de antes, aluno importado): o bloco ganha o botão
+  **"Confirmar: responsável presente e de acordo"**. Ele salva a ficha, confere nome e CPF do
+  responsável e registra com a data de HOJE e o nome de quem confirmou. Nada é marcado sozinho
+  no que já existia, porque seria registrar uma aprovação que ninguém viu.
+- **Termo já registrado (pelo site ou na academia) não se troca:** o servidor recusa (409).
+- **A Ficha impressa** diz "Confirmada na academia, com o responsável presente…", e não "aceita no
+  site". As autorizações da matrícula *online* não são marcadas nesse caso, para o papel não dizer
+  que houve matrícula online.
+- **Auditoria:** "Confirmou o termo do responsável, presente na academia".
+
+---
+
 ## 1.39.0 — 2026-10-29 · O painel aberto o dia inteiro: a sessão não cai mais em silêncio
 
 Pedido: a academia deixa a tela de **Alunos** aberta o dia todo para ver as matrículas em tempo

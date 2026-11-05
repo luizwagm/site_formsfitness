@@ -42,6 +42,7 @@ const ACOES = [
   ["PUT", /^\/alunos\/\d+$/, "Editou cadastro de aluno"],
   ["DELETE", /^\/alunos\/\d+$/, "Apagou pré-matrícula"],
   ["POST", /^\/alunos\/\d+\/efetivar$/, "Efetivou matrícula"],
+  ["POST", /^\/alunos\/\d+\/termo-presencial$/, "Confirmou o termo do responsável, presente na academia"],
   ["POST", /^\/alunos\/\d+\/foto$/, "Enviou foto do aluno"],
   ["DELETE", /^\/alunos\/\d+\/foto$/, "Removeu foto do aluno"],
   ["POST", /^\/alunos\/\d+\/contratos$/, "Gerou contrato"],

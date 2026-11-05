@@ -392,17 +392,33 @@
     const menor = (idadeDe(a.nascimento) ?? 99) < 18;
     const quando = (iso) => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleString("pt-BR", { timeZone: FUSO_ACADEMIA,
       day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", " às"); };
-    const corpo = d && Array.isArray(d.textos) && d.textos.length
+    /* (1.40.0) Três situações, e não duas:
+       · aceito (pelo site, ou NA ACADEMIA com o responsável presente);
+       · cadastro NOVO de criança no painel: ao salvar, fica aceito na
+         academia — a tela diz isso, em vez de pedir uma assinatura;
+       · ficha antiga sem termo: um botão confirma, com o responsável ali. */
+    const quandoDecl = d && (d.em || c.em), quemDecl = d && (d.registrado_por || c.registrado_por);
+    const statusAceite = d && d.presencial
+      ? `✔ Confirmado na academia, com o responsável presente: <b>${e(d.nome)}</b> — CPF ${e(d.cpf)}${quandoDecl ? `, em ${e(quando(quandoDecl))}` : ""}${quemDecl ? ` (registrado por ${e(quemDecl)})` : ""}.`
+      : d ? `✔ Aceito pelo site por <b>${e(d.nome)}</b> — CPF ${e(d.cpf)}${c.em ? `, em ${e(quando(c.em))}` : ""}.` : "";
+    const corpo = !a.id
+      ? `<div class="g-termo g-termo--ok" data-termo="novo">
+          <p class="g-termo__status">✔ Cadastro feito na academia, com o responsável presente.</p>
+          <p>Ao salvar, a declaração do responsável fica registrada como <b>aceita presencialmente</b>, com o nome e o CPF
+            informados acima e o seu nome como quem cadastrou. Não é preciso assinatura pelo site.</p>
+        </div>`
+      : d && Array.isArray(d.textos) && d.textos.length
       ? `<div class="g-termo g-termo--ok">
-          <p class="g-termo__status">✔ Aceito pelo site por <b>${e(d.nome)}</b> — CPF ${e(d.cpf)}${c.em ? `, em ${e(quando(c.em))}` : ""}.</p>
+          <p class="g-termo__status">${statusAceite}</p>
           ${a.necessidade ? `<p class="g-termo__resp">Acompanhamento individualizado: <b>${a.necessidade === "sim" ? "Sim" : "Não"}</b></p>` : ""}
           ${d.textos.slice(0, -1).map((t) => `<p>${e(t)}</p>`).join("")}
           <p class="g-termo__aceite"><span aria-hidden="true">☑</span> ${e(d.textos[d.textos.length - 1])}</p>
         </div>`
       : `<div class="g-termo g-termo--pendente">
-          <p class="g-termo__status">Sem termo assinado pelo site.</p>
-          <p>Esta matrícula foi feita no balcão (ou antes de o termo existir no site). Imprima a <b>Ficha</b>: ela sai com a
-            declaração do responsável e as linhas para nome, CPF e assinatura.</p>
+          <p class="g-termo__status">Termo do responsável ainda não registrado.</p>
+          <p>Esta ficha é anterior ao termo. Com o responsável <b>presente</b> e de acordo, confirme abaixo: fica registrado
+            hoje, com o nome e o CPF dele e o seu nome. Se preferir o papel, a <b>Ficha</b> impressa sai com a declaração e as linhas para assinar.</p>
+          <p><button type="button" class="btn btn-navy btn-sm" data-la="termo-presencial">Confirmar: responsável presente e de acordo</button></p>
         </div>`;
     return `<div id="fa-termo"${menor ? "" : " hidden"}>
       <p class="gf-sec">Termo do responsável legal</p>
@@ -839,6 +855,16 @@
         if (b.dataset.la === "ficha") imprimirEm(`/admin/imprimir/ficha/${id}`);
         if (b.dataset.la === "contratos") { $("#dlg-aluno").close(); abrirContratos(id, a.nome); }
         if (b.dataset.la === "boletos") { $("#dlg-aluno").close(); abrirBoletos(id, a.nome); }
+        if (b.dataset.la === "termo-presencial") {
+          const nomeResp = $("#fa-resp_nome", F).value.trim();
+          if (!confirm(`Confirmar que ${nomeResp || "o responsável"} está presente e aprovou o cadastro e a declaração do responsável legal?\n\nFica registrado com a data de hoje e o seu nome.`)) return;
+          /* Salva antes: o nome e o CPF que valem são os da ficha, e a pessoa
+             pode ter acabado de digitá-los. */
+          await salvar();
+          await api(`/api/gestao/alunos/${id}/termo-presencial`, "POST", {});
+          toast("Termo do responsável registrado.");
+          $("#dlg-aluno").close(); listarAlunos(); formAluno(id);
+        }
         if (b.dataset.la === "apagar") {
           if (!confirm(`Apagar a pré-matrícula de ${a.nome}? Use para envio repetido ou de teste. Não tem volta.`)) return;
           await api(`/api/gestao/alunos/${id}`, "DELETE");

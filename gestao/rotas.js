@@ -460,6 +460,25 @@ function criar(ctx) {
     return a;
   }
 
+  /* (1.40.0) A declaração do responsável aceita NA ACADEMIA, com ele presente.
+     Mesmo formato da que vem do site (`declaracao` com nome, CPF e as palavras
+     aceitas), mais `presencial` e QUEM da academia registrou — a ficha e o
+     papel impresso dizem "confirmada na academia", e não "aceita no site".
+     Sem `termos`/`dados`: aqueles são os quadrinhos da matrícula ONLINE, e a
+     ficha impressa os chama assim; marcá-los aqui poria no papel uma
+     autorização online que não aconteceu. */
+  function consentimentoPresencial(a, quem) {
+    const em = agora();
+    return JSON.stringify({
+      em, menor: true, por: "responsável legal", presencial: true, registrado_por: quem || "",
+      /* A data mora TAMBÉM na declaração: na ficha antiga confirmada depois,
+         o `em` de fora é o das autorizações de outro dia, e a tela diria que
+         o responsável confirmou naquele dia. */
+      declaracao: { nome: a.resp_nome, cpf: U.formatarCpf(a.resp_cpf), presencial: true, em, registrado_por: quem || "",
+        textos: [...DECLARACAO_RESPONSAVEL, DECLARACAO_ACEITE] },
+    });
+  }
+
   function conferirTurma(id, { soPublica = false } = {}) {
     if (!id) return;
     const t = turmaCompleta(id);
@@ -848,6 +867,13 @@ function criar(ctx) {
         /* (1.30.0) Sem dia informado, o do vencimento sai da regra. */
         if (!a.dia_vencimento) a.dia_vencimento = U.diaVencimentoPelaRegra(a.data_matricula);
         a.criado_em = agora(); a.criado_por = quem;
+        /* (1.40.0) CRIANÇA CADASTRADA NA ACADEMIA: o responsável está ali, no
+           balcão, e aprovou o cadastro — pedido da academia. A declaração dele
+           fica registrada como aceita PRESENCIALMENTE, com o nome e o CPF do
+           responsável da ficha, quem da academia cadastrou e quando. Antes a
+           ficha ficava para sempre em "Sem termo assinado", pedindo uma
+           assinatura que o painel não tinha como registrar. */
+        if (U.ehMenor(a.nascimento)) a.consentimento = consentimentoPresencial(a, quem);
         const campos = Object.keys(a);
         const info = roda(`INSERT INTO g_alunos(${campos.join(",")}) VALUES(${campos.map(() => "?").join(",")})`,
           ...campos.map((c) => a[c]));
@@ -923,6 +949,30 @@ function criar(ctx) {
           roda("DELETE FROM g_alunos WHERE id=?", id);
           return json(res, 200, { ok: true }), true;
         }
+      }
+
+      /* (1.40.0) FICHA ANTIGA DE CRIANÇA SEM TERMO (balcão de antes, aluno
+         importado): a secretaria confirma, com o responsável presente, e fica
+         registrado AGORA — com a data de hoje e quem confirmou. Não se marca
+         nada sozinho no que já existia: seria registrar uma aprovação que
+         ninguém viu. Termo já aceito (pelo site ou na academia) não se troca. */
+      if ((r = m(/^\/alunos\/(\d+)\/termo-presencial$/)) && req.method === "POST") {
+        const id = Number(r[1]);
+        const atual = um("SELECT * FROM g_alunos WHERE id=?", id);
+        if (!atual) throw new Recusa(404, "Aluno não encontrado.");
+        if (!U.ehMenor(atual.nascimento)) throw new Recusa(400, "O termo do responsável é só de aluno menor de idade.");
+        let c = null; try { c = JSON.parse(atual.consentimento || "null"); } catch { c = null; }
+        if (c && c.declaracao) throw new Recusa(409, "Esta ficha já tem o termo do responsável registrado.");
+        if (String(atual.resp_nome || "").trim().length < 5 || !U.cpfValido(atual.resp_cpf))
+          throw new Recusa(400, "Preencha o nome completo e o CPF do responsável e clique em Salvar antes de confirmar.");
+        const novo = JSON.parse(consentimentoPresencial(atual, quem));
+        /* O que já estava gravado (as autorizações de uma matrícula antiga do
+           site, por exemplo) continua: a confirmação só ACRESCENTA a declaração. */
+        roda("UPDATE g_alunos SET consentimento=?, atualizado_em=?, atualizado_por=? WHERE id=?",
+          JSON.stringify(c && typeof c === "object" ? { ...c, presencial: novo.presencial, registrado_por: novo.registrado_por, declaracao: novo.declaracao } : novo),
+          agora(), quem, id);
+        res.auditoria = { alvo: `${atual.nome}${atual.codigo ? ` (${U.codigoFormatado(atual.codigo)})` : ""} — responsável ${atual.resp_nome}` };
+        return json(res, 200, { ok: true }), true;
       }
 
       if ((r = m(/^\/alunos\/(\d+)\/efetivar$/)) && req.method === "POST") {

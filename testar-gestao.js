@@ -1476,6 +1476,76 @@ const servidorSB = require("node:http").createServer((req, res) => {
       certo("o \"Não consta\" do pai é gravado como resposta", ficha.pai === "Não consta" && ficha.cpf === "714.602.380-01", `${ficha.pai} · ${ficha.cpf}`);
       um1.parar(); dois.parar();
     }
+
+    /* ======================================================================
+       (1.40.0) CRIANÇA CADASTRADA NO PAINEL — o termo do responsável
+
+       Pedido da academia: "pelo admin, quando o aluno é menor de idade, exige
+       assinatura dos pais mas não faz nada". O responsável está no balcão e
+       aprovou: a declaração fica aceita NA ACADEMIA. Ficha antiga sem termo
+       se confirma por um botão — nunca sozinha.
+       ====================================================================== */
+    {
+      console.log("\n  — termo do responsável no cadastro do painel (1.40.0) —");
+      const lerC = (al) => { try { return JSON.parse(al.consentimento || "null"); } catch { return null; } };
+      const crianca = await pedir("POST", "/api/gestao/alunos", { cookie: A, corpo: { ...FICHA_BASE, ...FICHA_RESP,
+        nome: "Zz Qa Criança Balcão", nascimento: "2017-03-15", resp_nome: "Zz Qa Mãe Presente", resp_cpf: "111.444.777-35" } });
+      certo("painel: criança cadastrada (sem pedir assinatura nenhuma)", crianca.status === 200, JSON.stringify(crianca.j).slice(0, 160));
+      const fc = (await pedir("GET", `/api/gestao/alunos/${crianca.j.id}`, { cookie: A })).j.aluno || {};
+      const c = lerC(fc) || {};
+      certo("…e a declaração do responsável fica ACEITA NA ACADEMIA, com o nome e o CPF da ficha",
+        c.presencial === true && c.declaracao && c.declaracao.presencial === true
+        && c.declaracao.nome === "Zz Qa Mãe Presente" && c.declaracao.cpf === "111.444.777-35", JSON.stringify(c).slice(0, 200));
+      certo("…com quem cadastrou e quando", /Administrador/.test(c.registrado_por || "") && !isNaN(new Date(c.em)), `${c.registrado_por} · ${c.em}`);
+      certo("…e as palavras aceitas (a mesma declaração do site)", Array.isArray(c.declaracao && c.declaracao.textos)
+        && /Declaro que li e estou ciente das informações acima\./.test(c.declaracao.textos[c.declaracao.textos.length - 1]));
+      certo("…SEM marcar as autorizações da matrícula ONLINE (não houve)", !c.termos && !c.dados, JSON.stringify({ t: c.termos, d: c.dados }));
+      const fichaPapel = (await pedir("GET", `/admin/imprimir/ficha/${crianca.j.id}`, { cookie: A, bruto: true })).texto || "";
+      certo("a Ficha impressa diz \"Confirmada na academia\", e não \"aceita no site\"",
+        /Confirmada na academia, com o responsável presente: Zz Qa Mãe Presente/.test(fichaPapel) && !/Aceita no site por/.test(fichaPapel)
+        && !/Autorizações marcadas na matrícula online/.test(fichaPapel));
+
+      const adulto = await pedir("POST", "/api/gestao/alunos", { cookie: A, corpo: { ...FICHA_ADULTO, nome: "Zz Qa Adulto Sem Termo", nascimento: "1988-01-01" } });
+      const fa = (await pedir("GET", `/api/gestao/alunos/${adulto.j.id}`, { cookie: A })).j.aluno || {};
+      certo("adulto cadastrado no painel NÃO ganha termo de responsável", adulto.status === 200 && !lerC(fa), String(fa.consentimento));
+      certo("…e não dá para confirmar termo de adulto", (await pedir("POST", `/api/gestao/alunos/${adulto.j.id}/termo-presencial`, { cookie: A })).status === 400);
+      certo("criança com termo já registrado: confirmar de novo é recusado (409)",
+        (await pedir("POST", `/api/gestao/alunos/${crianca.j.id}/termo-presencial`, { cookie: A })).status === 409);
+
+      /* A FICHA ANTIGA: o mesmo cadastro, com o consentimento apagado por fora
+         do servidor — é como chegam as de balcão anteriores e as importadas. */
+      const velha = await pedir("POST", "/api/gestao/alunos", { cookie: A, corpo: { ...FICHA_BASE, ...FICHA_RESP,
+        nome: "Zz Qa Criança Antiga", nascimento: "2015-06-01" } });
+      let bd;
+      try { bd = new (require("better-sqlite3"))(path.join(TMP, "data", "site.db")); }
+      catch { const { DatabaseSync } = require("node:sqlite"); bd = new DatabaseSync(path.join(TMP, "data", "site.db")); }
+      bd.prepare("UPDATE g_alunos SET consentimento='', resp_cpf='' WHERE id=?").run(velha.j.id);
+      const semCpf = await pedir("POST", `/api/gestao/alunos/${velha.j.id}/termo-presencial`, { cookie: A });
+      certo("ficha antiga SEM o CPF do responsável: não confirma, e diz o que falta", semCpf.status === 400 && /CPF do responsável/.test(semCpf.j.error || ""),
+        `${semCpf.status} ${semCpf.j.error}`);
+      bd.prepare("UPDATE g_alunos SET resp_cpf=?, consentimento=? WHERE id=?").run("529.982.247-25",
+        JSON.stringify({ em: "2026-01-02T10:00:00.000Z", termos: true, dados: true, textos: ["autorização antiga"] }), velha.j.id);
+      bd.close();
+      const antesConf = lerC((await pedir("GET", `/api/gestao/alunos/${velha.j.id}`, { cookie: A })).j.aluno);
+      certo("a ficha antiga NÃO ganha termo sozinha (nem ao ser aberta)", antesConf && !antesConf.declaracao, JSON.stringify(antesConf));
+      const conf = await pedir("POST", `/api/gestao/alunos/${velha.j.id}/termo-presencial`, { cookie: A });
+      certo("ficha antiga: a secretaria confirma com o responsável presente", conf.status === 200, `${conf.status} ${conf.j.error || ""}`);
+      const depoisConf = lerC((await pedir("GET", `/api/gestao/alunos/${velha.j.id}`, { cookie: A })).j.aluno) || {};
+      certo("…registrado como presencial, com o responsável da ficha e a data de HOJE",
+        depoisConf.declaracao && depoisConf.declaracao.presencial && depoisConf.declaracao.cpf === "529.982.247-25"
+        && String(depoisConf.declaracao.em).slice(0, 10) === new Date().toISOString().slice(0, 10), JSON.stringify(depoisConf).slice(0, 220));
+      certo("…e a data das autorizações antigas NÃO é trocada pela de hoje", depoisConf.em === "2026-01-02T10:00:00.000Z", depoisConf.em);
+      certo("…e o que já estava gravado (as autorizações antigas) continua", depoisConf.termos === true && depoisConf.textos?.[0] === "autorização antiga");
+      certo("…e entra na auditoria", /Confirmou o termo do responsável, presente na academia/.test(
+        (await pedir("GET", "/api/gestao/auditoria?pagina=1&por=50", { cookie: A })).texto));
+
+      const doSite = await pedir("POST", "/api/publico/matricula", { ip: "10.40.1.1", corpo: PUB_MENOR({ turma_id: t1.j.id, nome: "Zz Qa Criança Do Site" }) });
+      const achado = ((await pedir("GET", "/api/gestao/alunos?status=pendente&q=" + encodeURIComponent("Zz Qa Criança Do Site"), { cookie: A })).j.alunos || [])[0] || {};
+      const fs1 = lerC((await pedir("GET", `/api/gestao/alunos/${achado.id}`, { cookie: A })).j.aluno) || {};
+      certo("pelo SITE nada muda: a declaração continua aceita online, sem \"presencial\"",
+        doSite.status === 200 && fs1.declaracao && !fs1.declaracao.presencial && !fs1.presencial && fs1.termos === true,
+        `${doSite.status} ${JSON.stringify(fs1).slice(0, 160)}`);
+    }
   } catch (e) {
     falhas.push("a suíte quebrou: " + e.message);
     console.log("  QUEBROU:", e.stack);
