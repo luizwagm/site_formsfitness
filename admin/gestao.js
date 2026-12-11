@@ -837,14 +837,73 @@
        e fica mais tempo na tela que um "salvo" comum. */
     const confirmar = (texto, avisos) => avisos.length ? toast(`${texto} ⚠ ${avisos.join(" ")}`, true, 9000) : toast(texto);
 
+    /* ======================================================================
+       O QUE FALTA, DENTRO DA FICHA (1.40.1)
+
+       Pedido da academia: "não estão conseguindo cadastrar menor de idade pelo
+       admin". A ficha de criança exige oito dados do responsável, a saúde e a
+       pergunta do acompanhamento; faltando um, o servidor recusava com uma
+       frase num aviso de 3 segundos — e nenhum campo ficava marcado. Parecia
+       que o Salvar não fazia nada.
+
+       Agora a recusa fica FIXA no alto da ficha, com todos os motivos; os
+       campos ficam em vermelho; e cada item é um botão que leva até o campo.
+       O vermelho de um campo sai quando ele é corrigido.
+       ====================================================================== */
+    const corpoFicha = $(".g-dlg-corpo", F) || F;
+    function limparErros() {
+      $$(".campo-erro", F).forEach((e) => { e.classList.remove("campo-erro"); e.removeAttribute("aria-invalid"); });
+      const box = $("#fa-erros", F); if (box) box.remove();
+    }
+    const alvoDoCampo = (c) => c === "saude" ? $("#fa-saude-busca", F) : F.querySelector(`[name="${c}"]`);
+    const rotuloDoCampo = (c) => {
+      const l = $(`label[for="${c === "saude" ? "fa-saude-busca" : "fa-" + c}"]`, F);
+      return l ? l.textContent.replace(/\s*\*\s*$/, "").trim() : c;
+    };
+    function marcarErros(err) {
+      limparErros();
+      const d = (err && err.dados) || {};
+      const campos = (d.campos || []).filter((c) => alvoDoCampo(c));
+      for (const c of campos) {
+        const el = c === "saude" ? $("#fa-saude .lb__caixa", F) || alvoDoCampo(c) : alvoDoCampo(c);
+        el.classList.add("campo-erro"); el.setAttribute("aria-invalid", "true");
+      }
+      const motivos = (d.erros && d.erros.length ? d.erros : [err.message]).map((m) => `<li>${e(m)}</li>`).join("");
+      const box = document.createElement("div");
+      box.id = "fa-erros"; box.className = "gf-nota gf-nota--erro"; box.setAttribute("role", "alert");
+      box.innerHTML = `<b>O cadastro não foi salvo.</b><ul>${motivos}</ul>` +
+        (campos.length ? `<p>Os campos estão marcados em vermelho. Toque para ir até cada um:</p><p class="gf-erros__ir">${
+          campos.map((c) => `<button type="button" class="btn btn-ghost btn-sm" data-ir-campo="${e(c)}">${e(rotuloDoCampo(c))}</button>`).join(" ")}</p>` : "");
+      corpoFicha.prepend(box);
+      /* Rolagem DIRETA até o topo da ficha, onde a lista mora. A suave
+         (`behavior: "smooth"`) não acontecia dentro do diálogo: a ficha
+         ficava parada lá embaixo, perto do Salvar, e a lista fora da vista. */
+      corpoFicha.scrollTop = 0;
+    }
+    F.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-ir-campo]"); if (!b) return;
+      const el = alvoDoCampo(b.dataset.irCampo); if (!el) return;
+      el.scrollIntoView({ block: "center" }); el.focus();
+    });
+    const desmarcar = (ev) => {
+      const el = ev.target.closest(".campo-erro") || (ev.target.closest(".lb") && $(".lb__caixa.campo-erro", ev.target.closest(".lb")));
+      if (el) { el.classList.remove("campo-erro"); el.removeAttribute("aria-invalid"); }
+    };
+    F.addEventListener("input", desmarcar);
+    F.addEventListener("change", desmarcar);
+
     F.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      /* A saúde DIGITADA ("Nenhuma") que é uma opção da lista vale como
+         escolhida — quem escreveu e clicou em Salvar não clicou na lista. */
+      for (const n of Object.keys(LS)) if (LS[n].aceitarDigitado) LS[n].aceitarDigitado();
       try {
         const { id: novoId, avisos } = await salvar();
+        limparErros();
         confirmar(id ? "Cadastro salvo." : "Aluno cadastrado.", avisos);
         if (!id) { await listarAlunos(); await resumo(); return formAluno(novoId); }   // reabre já com a foto disponível
         $("#dlg-aluno").close(); listarAlunos(); resumo();
-      } catch (err) { toast(err.message, true); }
+      } catch (err) { marcarErros(err); toast(err.message, true); }
     });
 
     F.addEventListener("click", async (ev) => {

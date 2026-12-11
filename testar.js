@@ -636,6 +636,23 @@ function pngEmPe() {
     certo("e leva para a matrícula", /href="\/matricula\/"/.test(home.corpo));
     certo('"aula experimental" saiu dos botões', !/>\s*(Agendar )?[Aa]ula experimental\s*</.test(home.corpo));
 
+    /* (1.40.2) A academia NÃO TEM aula experimental (pedido de 11/12/2026).
+       Nenhuma página pública fala nela, e a mensagem do botão do WhatsApp é
+       exatamente a que a academia pediu. */
+    for (const rota of ["/", "/blog/", "/privacidade/", "/matricula/", "/busca/", "/assets/data/search-index.json",
+      "/blog/5-beneficios-da-natacao-infantil-que-vao-alem-da-agua/",
+      "/blog/hidroginastica-o-treino-de-baixo-impacto-que-cabe-em-qualquer-idade/",
+      "/blog/como-funciona-o-taf-e-como-se-preparar-para-ser-aprovado/"]) {
+      const pg = await pedir("GET", rota);
+      certo(`sem "aula experimental" em ${rota}`, pg.status === 200 && !/experimental/i.test(pg.corpo),
+        pg.status + " " + ((pg.corpo.match(/.{0,60}experimental.{0,40}/i) || [""])[0]));
+    }
+    const mainJs = await pedir("GET", "/assets/js/main.js");
+    const semComentarios = mainJs.corpo.replace(/\/\*[\s\S]*?\*\//g, "");
+    certo("o botão do WhatsApp manda exatamente “Olá! Vim pelo site da Forms Fitness Aquática.”",
+      semComentarios.includes('encodeURIComponent("Olá! Vim pelo site da Forms Fitness Aquática.")'));
+    certo("e nenhuma mensagem do main.js fala em aula experimental", !/experimental/i.test(semComentarios));
+
     const sm = await pedir("GET", "/sitemap.xml");
     certo("a matrícula entra no sitemap", /\/matricula\//.test(sm.corpo));
 

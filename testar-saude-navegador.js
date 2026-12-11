@@ -352,6 +352,51 @@ function certo(nome, cond, detalhe = "") {
       termoNovo.visivel && termoNovo.novo && !termoNovo.botao && /Ao salvar, a declaração do responsável fica registrada como aceita presencialmente/.test(termoNovo.texto),
       JSON.stringify(termoNovo).slice(0, 220));
 
+    /* (1.40.1) "NÃO ESTÃO CONSEGUINDO CADASTRAR MENOR PELO ADMIN". A recusa
+       existia, mas sumia num aviso de 3 s, sem dizer onde — e "Nenhuma"
+       digitado sem clicar na lista não contava. Agora: a palavra digitada
+       vale, a ficha mostra a caixa do que falta e pinta os campos. */
+    await na(`(() => {
+      const F = document.querySelector("#form-aluno:not([data-velho])");
+      const v = { nome: "Zz Qa Criança Do Balcão", sexo: "Feminino", nacionalidade: "Brasileira", mae: "Zz Qa Mãe Balcão", pai: "Não consta",
+        fone1: "(81) 99999-0000", cep: "55038-270", logradouro: "Avenida Caruaru", numero: "579", bairro: "Boa Vista", cidade: "Caruaru", uf: "PE",
+        resp_nome: "Zz Qa Resp Balcão", resp_cpf: "111.444.777-35", resp_rg: "9172964", resp_fone: "(81) 99999-0001",
+        resp_nacionalidade: "Brasileira", necessidade: "nao" };
+      for (const [k, x] of Object.entries(v)) { const el = F.querySelector('[name="' + k + '"]'); if (el) { el.value = x; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); } }
+      const b = F.querySelector("#fa-saude-busca"); b.focus(); b.value = "nenhuma"; b.dispatchEvent(new Event("input", { bubbles: true }));
+      return true; })()`);
+    await na(`document.querySelector("#form-aluno:not([data-velho]) button[type=submit]").click()`);
+    await ate(`!!document.querySelector("#form-aluno:not([data-velho]) #fa-erros")`, 10000);
+    const recusa = await na(`(() => { const F = document.querySelector("#form-aluno:not([data-velho])"); const cx = F.querySelector("#fa-erros");
+      return { texto: cx.textContent.replace(/\\s+/g, " ").trim(), alerta: cx.getAttribute("role"),
+        botoes: [...cx.querySelectorAll("[data-ir-campo]")].map((b) => b.dataset.irCampo),
+        vermelhos: [...F.querySelectorAll(".campo-erro")].map((el) => el.name || el.id || el.className),
+        visivel: cx.getBoundingClientRect().height > 0,
+        saude: [...F.querySelectorAll("#fa-saude .lb__chip span")].map((s) => s.textContent.trim()),
+        oculto: F.querySelector('input[name="saude"]').value }; })()`);
+    certo("painel: criança com dado do responsável faltando — a ficha MOSTRA a caixa do que falta (não some)",
+      recusa.visivel && recusa.alerta === "alert" && /O cadastro não foi salvo/.test(recusa.texto) && /órgão emissor/i.test(recusa.texto) && /estado civil/i.test(recusa.texto),
+      recusa.texto.slice(0, 220));
+    certo("…com um botão para cada campo, e os campos pintados de vermelho",
+      ["resp_rg_emissor", "resp_estado_civil", "resp_profissao"].every((c) => recusa.botoes.includes(c) && recusa.vermelhos.includes(c)),
+      JSON.stringify({ b: recusa.botoes, v: recusa.vermelhos }));
+    certo("…e \"nenhuma\" digitado sem clicar na lista CONTOU como resposta de saúde",
+      recusa.saude.join("|") === "Nenhuma" && recusa.oculto === "Nenhuma" && !recusa.botoes.includes("saude"), JSON.stringify({ s: recusa.saude, o: recusa.oculto }));
+    await na(`document.querySelector('#fa-erros [data-ir-campo="resp_profissao"]').click()`);
+    await espera(300);
+    certo("…o botão leva ao campo (foco nele)", await na(`document.activeElement && document.activeElement.name === "resp_profissao"`));
+    await na(`(() => { const F = document.querySelector("#form-aluno:not([data-velho])");
+      const v = { resp_rg_emissor: "SDS/PE", resp_estado_civil: "Casado(a)", resp_profissao: "Comerciante" };
+      for (const [k, x] of Object.entries(v)) { const el = F.querySelector('[name="' + k + '"]'); el.value = x; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
+      return true; })()`);
+    const desmarcou = await na(`document.querySelectorAll("#form-aluno:not([data-velho]) .campo-erro").length`);
+    certo("…preenchido, o vermelho sai do campo", desmarcou === 0, String(desmarcou));
+    await na(`document.querySelector("#form-aluno:not([data-velho]) button[type=submit]").click()`);
+    await ate(`(async () => { const r = await fetch("/api/gestao/alunos?q=" + encodeURIComponent("Zz Qa Criança Do Balcão")); const j = await r.json();
+      return JSON.stringify(j).includes("Zz Qa Criança Do Balcão"); })()`, 10000);
+    const salvo = await api("/api/gestao/alunos?q=" + encodeURIComponent("Zz Qa Criança Do Balcão"));
+    certo("…e com tudo preenchido a criança é CADASTRADA pelo painel", JSON.stringify(salvo.j).includes("Zz Qa Criança Do Balcão"), JSON.stringify(salvo.j).slice(0, 160));
+
     /* (1.40.0) FICHA ANTIGA sem termo: o botão confirma, com o responsável
        presente — e a ficha passa a mostrar o termo confirmado */
     await na(`(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); return true; })()`);

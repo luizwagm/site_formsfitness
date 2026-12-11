@@ -367,16 +367,20 @@ function criar(ctx) {
     for (const [campo, max] of Object.entries(TEXTO_ALUNO)) if (campo in b) a[campo] = limpar(b[campo], max);
 
     const erros = [];
-    if ("nome" in a && a.nome.length < 3) erros.push("Informe o nome completo.");
+    /* (1.40.1) QUAIS CAMPOS, pelo nome — além da frase. A tela do painel usa
+       para marcar em vermelho e levar até eles; só com a frase, a secretaria
+       tinha de caçar "órgão emissor do RG do responsável" no formulário. */
+    const campos = [];
+    if ("nome" in a && a.nome.length < 3) { erros.push("Informe o nome completo."); campos.push("nome"); }
     for (const campo of ["nascimento", "resp_nascimento", "data_matricula"])
       if (a[campo] && !dataValida(a[campo])) erros.push(`Data inválida em ${campo.replace("_", " ")}.`);
-    if (a.nascimento && U.idade(a.nascimento) === null) erros.push("A data de nascimento não parece certa.");
+    if (a.nascimento && U.idade(a.nascimento) === null) { erros.push("A data de nascimento não parece certa."); campos.push("nascimento"); }
     if (a.uf) a.uf = a.uf.toUpperCase();
     if (a.uf && !UFS.includes(a.uf)) erros.push("Estado (UF) inválido.");
     if (a.estado_civil && !ESTADOS_CIVIS.includes(a.estado_civil)) erros.push("Estado civil inválido.");
     if (a.resp_estado_civil && !ESTADOS_CIVIS.includes(a.resp_estado_civil)) erros.push("Estado civil do responsável inválido.");
     if (a.sexo && !SEXOS.includes(a.sexo)) erros.push("Sexo inválido.");
-    if (a.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a.email)) erros.push("E-mail inválido.");
+    if (a.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a.email)) { erros.push("E-mail inválido."); campos.push("email"); }
     for (const campo of ["cpf", "resp_cpf"]) if (a[campo]) a[campo] = U.formatarCpf(a[campo]);
     /* (1.36.0) necessidade de acompanhamento individualizado: "nao" ou "sim" */
     if ("necessidade" in b) {
@@ -430,33 +434,33 @@ function criar(ctx) {
         ["nacionalidade", "nacionalidade"], ["mae", "nome da mãe"], ["pai", "nome do pai (ou \"Não consta\")"],
         ["fone1", "WhatsApp"],
         ["cep", "CEP"], ["logradouro", "rua"], ["numero", "número"], ["bairro", "bairro"], ["cidade", "cidade"], ["uf", "estado"]])
-        if (!a[c]) faltam.push(rot);
-      if (a.cpf && !U.cpfValido(a.cpf)) erros.push(menor ? "O CPF do aluno não confere. Verifique os números." : "O CPF não confere. Verifique os números.");
+        if (!a[c]) { faltam.push(rot); campos.push(c); }
+      if (a.cpf && !U.cpfValido(a.cpf)) { erros.push(menor ? "O CPF do aluno não confere. Verifique os números." : "O CPF não confere. Verifique os números."); campos.push("cpf"); }
       if (menor) {
         for (const [c, rot] of [["resp_nome", "nome do responsável"], ["resp_cpf", "CPF do responsável"],
           ["resp_rg", "RG do responsável"], ["resp_rg_emissor", "órgão emissor do RG do responsável"],
           ["resp_fone", "telefone do responsável"], ["resp_estado_civil", "estado civil do responsável"],
           ["resp_profissao", "profissão do responsável"], ["resp_nacionalidade", "nacionalidade do responsável"]])
-          if (!a[c]) faltam.push(rot);
+          if (!a[c]) { faltam.push(rot); campos.push(c); }
         /* (1.35.0) Da criança, a saúde — "Nenhuma" é resposta; em branco,
            não. (1.37.0) Transtornos não são mais perguntados. */
         /* "Faltou" só quando NÃO veio — o que veio errado já tem o motivo
            próprio em `erros`, e dizer "faltou preencher" a quem preencheu
            esconderia o problema real. */
-        if (!a.saude && !String(b.saude ?? "").trim()) faltam.push("questões de saúde (ou \"Nenhuma\")");
+        if (!a.saude && !String(b.saude ?? "").trim()) { faltam.push("questões de saúde (ou \"Nenhuma\")"); campos.push("saude"); }
         /* (1.36.0) e a resposta sobre acompanhamento individualizado */
-        if (!a.necessidade && !String(b.necessidade ?? "").trim()) faltam.push("a resposta sobre as necessidades do aluno (Sim ou Não)");
-        if (a.resp_cpf && !U.cpfValido(a.resp_cpf)) erros.push("O CPF do responsável não confere. Verifique os números.");
-        if (a.resp_cpf && a.cpf && a.resp_cpf === a.cpf) erros.push("O CPF do aluno e o do responsável são o mesmo — confira qual é de quem.");
+        if (!a.necessidade && !String(b.necessidade ?? "").trim()) { faltam.push("a resposta sobre as necessidades do aluno (Sim ou Não)"); campos.push("necessidade"); }
+        if (a.resp_cpf && !U.cpfValido(a.resp_cpf)) { erros.push("O CPF do responsável não confere. Verifique os números."); campos.push("resp_cpf"); }
+        if (a.resp_cpf && a.cpf && a.resp_cpf === a.cpf) { erros.push("O CPF do aluno e o do responsável são o mesmo — confira qual é de quem."); campos.push("cpf", "resp_cpf"); }
       } else if (a.nascimento) {
         for (const [c, rot] of [["cpf", "CPF"], ["rg", "RG"], ["rg_emissor", "órgão emissor do RG"],
           ["estado_civil", "estado civil"], ["profissao", "profissão"]])
-          if (!a[c]) faltam.push(rot);
+          if (!a[c]) { faltam.push(rot); campos.push(c); }
       }
       if (faltam.length) erros.unshift(`Faltou preencher: ${faltam.join(", ")}.`);
-      if (a.cep && !/^\d{5}-?\d{3}$/.test(a.cep)) erros.push("CEP inválido.");
+      if (a.cep && !/^\d{5}-?\d{3}$/.test(a.cep)) { erros.push("CEP inválido."); campos.push("cep"); }
     }
-    if (erros.length) throw new Recusa(400, erros[0], { erros });
+    if (erros.length) throw new Recusa(400, erros[0], { erros, campos: [...new Set(campos)] });
     return a;
   }
 

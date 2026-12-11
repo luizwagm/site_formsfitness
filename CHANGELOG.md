@@ -5,6 +5,50 @@ Regra: **2ª casa = funcionalidade, 3ª = correção.** A primeira não muda.
 
 ---
 
+## 1.40.2 — 2026-12-11 · A academia não tem aula experimental
+
+Pedido: o botão do WhatsApp mandava "…e quero agendar uma aula experimental", e a academia não
+tem aula experimental. Tirada de **todo** o site:
+
+- **Botão flutuante do WhatsApp**: a mensagem agora é só "Olá! Vim pelo site da Forms Fitness
+  Aquática."
+- **Formulário de contato** (home): o cabeçalho da mensagem deixou de ser "Aula experimental" e
+  virou "Contato pelo site — Forms Fitness Aquática"; o botão passou de "Agendar pelo WhatsApp"
+  para "Enviar pelo WhatsApp".
+- **Subtítulo do Contato**: "Agende sua aula experimental — a primeira braçada é por nossa
+  conta" → "Tire suas dúvidas sobre turmas, horários e matrícula — a gente responde pelo WhatsApp."
+- **Descrição da home no Google** (meta description), **duas matérias do blog** (natação infantil
+  e hidroginástica, que terminavam convidando para a aula experimental), o **título do Contato na
+  busca** do site e a **Política de Privacidade** (que chamava o formulário de "formulário de aula
+  experimental").
+- **No banco de produção**: o subtítulo e as matérias estão gravados no banco, de onde as páginas
+  são montadas. Ao subir, o serviço troca essas frases de fábrica (só elas, palavra por palavra)
+  e, se trocou alguma, republica as páginas. Sobrou "aula experimental" em outro texto do banco
+  (escrito no painel)? O registro do serviço diz onde, para tirar à mão.
+
+---
+
+## 1.40.1 — 2026-11-23 · Cadastro de criança pelo painel: dizer o que falta, e onde
+
+Pedido: "não estão conseguindo cadastrar menor de idade pelo admin". Reproduzido no painel,
+digitando como a secretaria: com tudo preenchido, o cadastro salva. O que travava era a
+RECUSA, invisível na prática. A ficha de criança exige oito dados do responsável (RG,
+órgão emissor, estado civil, profissão, nacionalidade…), a saúde e a pergunta do
+acompanhamento. Faltando qualquer um, o servidor respondia com uma frase de quase 200
+letras num aviso que sumia em **3 segundos**, e **nenhum campo ficava marcado**. Parecia que
+o Salvar não fazia nada.
+
+- **A recusa fica fixa no alto da ficha**, com todos os motivos.
+- **Os campos que faltam ou estão errados ficam em vermelho**: o servidor passou a dizer QUAIS
+  campos (`campos`), além da frase. Cada um vira um botão na lista que leva até o campo,
+  e o vermelho sai quando ele é corrigido.
+- **Saúde digitada vale**: quem escrevia "Nenhuma" e salvava sem clicar na opção da lista era
+  recusado por "faltou preencher questões de saúde". Agora o texto que é uma opção EXATA da
+  lista vira a escolha (no painel e na matrícula pelo site, que usam a mesma lista).
+- **Aviso de erro longo dura o tempo de ser lido** (até 20 s, conforme o tamanho), em todo o painel.
+
+---
+
 ## 1.40.0 — 2026-11-05 · Criança cadastrada no painel: o termo do responsável fica aceito na academia
 
 Pedido: "pelo admin, quando o aluno é menor de idade, exige assinatura dos pais mas não faz nada".

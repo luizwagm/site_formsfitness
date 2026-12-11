@@ -134,9 +134,23 @@
       busca.focus();
     });
     campoOutra.addEventListener("input", () => { pintarChips(); sincronizar(); });
+    /* O TEXTO DIGITADO QUE É UMA OPÇÃO VALE (1.40.1). Quem escreve "Nenhuma" e
+       sai do campo sem clicar na lista via a palavra escrita ali — e o envio
+       era recusado com "faltou preencher questões de saúde", sem que a pessoa
+       entendesse o porquê. Só a opção EXATA (sem acento e sem caixa) vira
+       escolha; texto parcial continua pedindo a escolha na lista. */
+    function aceitarDigitado() {
+      const t = semAcento(busca.value.trim());
+      if (!t) return false;
+      const o = opcoes.find((x) => x !== outra && semAcento(x) === t);
+      if (!o) return false;
+      if (!marcadas.has(o)) alternar(o); else { busca.value = ""; pintarLista(); }
+      return true;
+    }
     document.addEventListener("mousedown", (e) => { if (!caixa.contains(e.target)) fechar(); });
     caixa.addEventListener("focusout", () => setTimeout(() => {
       if (caixa.contains(document.activeElement)) return;
+      aceitarDigitado();
       fechar();
       if (obrigatoria && !marcadas.size) { caixa.classList.add("lb--erro"); validar(); }
     }, 0));
@@ -153,7 +167,7 @@
     }
     definir(cfg.valor);
     return {
-      valor, definir, busca,
+      valor, definir, busca, aceitarDigitado,
       obrigatoria(sim) { obrigatoria = !!sim; validar(); },
     };
   }

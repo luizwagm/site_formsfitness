@@ -50,7 +50,7 @@ function initForm() {
     if (!form.reportValidity()) return;
     const d = Object.fromEntries(new FormData(form).entries());
     const msg = encodeURIComponent(
-      `*Aula experimental — Forms Fitness* 🏊\n\nNome: ${d.nome}\nModalidade: ${d.modalidade}\nIdade do aluno: ${d.idade || "-"}\n\nMensagem:\n${d.mensagem || "-"}\n\nWhatsApp: ${d.whatsapp}`
+      `*Contato pelo site — Forms Fitness Aquática* 🏊\n\nNome: ${d.nome}\nModalidade: ${d.modalidade}\nIdade do aluno: ${d.idade || "-"}\n\nMensagem:\n${d.mensagem || "-"}\n\nWhatsApp: ${d.whatsapp}`
     );
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`, "_blank", "noopener");
     toast("Abrindo o WhatsApp com o seu pedido…");
@@ -60,7 +60,9 @@ function initForm() {
 
 function initFab() {
   if ($(".wa-fab")) return;
-  const msg = encodeURIComponent("Olá! Vim pelo site da Forms Fitness e quero agendar uma aula experimental. 🏊");
+  /* (1.40.2) A academia NÃO tem aula experimental: a mensagem só diz de onde a
+     pessoa veio, com o nome completo da academia (pedido de 11/12/2026). */
+  const msg = encodeURIComponent("Olá! Vim pelo site da Forms Fitness Aquática.");
   const a = document.createElement("a");
   a.className = "wa-fab";
   a.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`;

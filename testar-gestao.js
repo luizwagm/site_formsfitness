@@ -1539,6 +1539,22 @@ const servidorSB = require("node:http").createServer((req, res) => {
       certo("…e entra na auditoria", /Confirmou o termo do responsável, presente na academia/.test(
         (await pedir("GET", "/api/gestao/auditoria?pagina=1&por=50", { cookie: A })).texto));
 
+      /* (1.40.1) A RECUSA DIZ QUAIS CAMPOS. "Não estão conseguindo cadastrar
+         menor de idade": faltava um dado do responsável e a tela não tinha
+         como marcar qual — o servidor só mandava a frase. */
+      const incompleta = await pedir("POST", "/api/gestao/alunos", { cookie: A, corpo: { ...FICHA_BASE, ...FICHA_RESP,
+        nome: "Zz Qa Criança Incompleta", nascimento: "2018-06-01",
+        resp_rg_emissor: "", resp_estado_civil: "", resp_profissao: "", saude: "", necessidade: "" } });
+      certo("criança com dados do responsável faltando: recusada", incompleta.status === 400, String(incompleta.status));
+      const camposFaltando = incompleta.j.campos || [];
+      certo("e a recusa diz QUAIS campos faltam, pelo nome",
+        ["resp_rg_emissor", "resp_estado_civil", "resp_profissao", "saude", "necessidade"].every((c) => camposFaltando.includes(c)), JSON.stringify(camposFaltando));
+      certo("além da frase que a pessoa lê", /órgão emissor do RG do responsável/.test(incompleta.j.error || ""), incompleta.j.error);
+      const cpfErrado = await pedir("POST", "/api/gestao/alunos", { cookie: A, corpo: { ...FICHA_BASE, ...FICHA_RESP,
+        nome: "Zz Qa Criança Cpf Errado", nascimento: "2018-06-01", resp_cpf: "529.982.247-24" } });
+      certo("CPF do responsável que não confere: o campo vem marcado",
+        cpfErrado.status === 400 && (cpfErrado.j.campos || []).includes("resp_cpf"), JSON.stringify(cpfErrado.j));
+
       const doSite = await pedir("POST", "/api/publico/matricula", { ip: "10.40.1.1", corpo: PUB_MENOR({ turma_id: t1.j.id, nome: "Zz Qa Criança Do Site" }) });
       const achado = ((await pedir("GET", "/api/gestao/alunos?status=pendente&q=" + encodeURIComponent("Zz Qa Criança Do Site"), { cookie: A })).j.alunos || [])[0] || {};
       const fs1 = lerC((await pedir("GET", `/api/gestao/alunos/${achado.id}`, { cookie: A })).j.aluno) || {};

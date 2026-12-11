@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="/admin/gestao.css?v=1.38.0">
+  <link rel="stylesheet" href="/admin/gestao.css?v=1.40.1">
   <style>
     :root{--bg:#f4fafe;--surface:#fff;--line:#dcebf7;--line2:#bcd8ee;--text:#0e2a4a;--muted:#48617e;--dim:#8aa4bf;
       --blue:#0B4EA2;--blue2:#1FA8DC;--lime:#7ED321;--lime-d:#55A818;--red:#e0426b;--r:14px}
@@ -549,11 +549,21 @@ async function api(url, method = "GET", body) {
      abre o "entre de novo" por cima de tudo, sem recarregar nem perder a tela.
      O login errado também é 401, mas não traz `sessao` e não passa aqui. */
   if (r.status === 401 && j.sessao === "encerrada" && window.EU) sessaoEncerrada();
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) {
+    /* (1.40.1) A resposta inteira vai junto: o cadastro de aluno manda
+       `campos` (quais faltam) e `erros` (todos os motivos), e é com eles que
+       a ficha marca os campos — a frase sozinha não diz ONDE. */
+    const e = new Error(j.error || r.statusText);
+    e.status = r.status; e.dados = j;
+    throw e;
+  }
   return j;
 }
 let toastT;
 function toast(msg, err = false, ms = 3000) {
+  /* (1.40.1) Erro longo fica o tempo de ser LIDO. "Faltou preencher: …" com
+     cinco itens tem quase 200 letras, e sumia em 3 segundos. */
+  if (err) ms = Math.max(ms, Math.min(20000, 2500 + String(msg || "").length * 55));
   const t = $("#toast"); t.textContent = msg; t.classList.toggle("err", err); t.classList.add("on");
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), ms);
 }
@@ -1802,7 +1812,7 @@ async function changePw() {
 
 boot();
 </script>
-<script src="/assets/js/lista-busca.js?v=1.35.0"></script>
-<script src="/admin/gestao.js?v=1.40.0"></script>
+<script src="/assets/js/lista-busca.js?v=1.40.1"></script>
+<script src="/admin/gestao.js?v=1.40.1"></script>
 </body>
 </html>

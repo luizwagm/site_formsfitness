@@ -44,7 +44,7 @@ const ROOT = __dirname;
 /* Versão do SITE/painel. Segunda casa = novidade, terceira = correção; a
    primeira não muda. Aparece no rodapé do painel, então o que se lê na tela é
    sempre o que está REALMENTE rodando no servidor. */
-const APP_VERSION = "1.40.0";
+const APP_VERSION = "1.40.2";
 /* Porta e pasta de dados vêm do ambiente, com os padrões de sempre. É o que
    deixa as provas da gestão subirem uma cópia do servidor numa porta própria e
    num banco TEMPORÁRIO — a suíte antiga roda contra o banco de desenvolvimento
@@ -300,11 +300,11 @@ function seed() {
     sec_taf_botao: "Começar minha preparação",
     /* (1.27.0) Cabeçalho da seção Contato. Ficou de fora quando as outras
        seções viraram campos, e era a única cujo texto muda com a campanha do
-       mês ("aula experimental", "matrícula aberta", "turma de férias") — ou
+       mês ("matrícula aberta", "turma de férias") — ou
        seja, justamente a que o cliente mais precisa mexer sozinho. */
     sec_contato_rotulo: "Contato",
     sec_contato_titulo: "Bora <em>cair na água</em>?",
-    sec_contato_sub: "Agende sua aula experimental — a primeira braçada é por nossa conta.",
+    sec_contato_sub: "Tire suas dúvidas sobre turmas, horários e matrícula — a gente responde pelo WhatsApp.",
     taf_itens: JSON.stringify([
       "Simulado no formato do seu edital",
       "Correção técnica dos 4 nados",
@@ -379,11 +379,11 @@ function seed() {
     "https://images.unsplash.com/photo-1560090995-01632a28895b?auto=format&fit=crop&w=900&q=70", "2026-07-10"],
    ["5 benefícios da natação infantil que vão além da água",
     "Coordenação, disciplina, segurança e muito mais: veja o que a natação desenvolve nas crianças desde cedo.",
-    "A natação é um dos esportes mais completos para o desenvolvimento infantil — e os benefícios vão muito além de aprender a nadar.\n\n1. Segurança: criança que nada tem autonomia e reduz drasticamente o risco de afogamento.\n\n2. Coordenação motora: os movimentos simétricos dos nados desenvolvem lateralidade e consciência corporal.\n\n3. Saúde respiratória: o controle de respiração fortalece o sistema cardiorrespiratório e ajuda crianças com asma.\n\n4. Disciplina e rotina: horários, sequências e metas ensinam responsabilidade de forma leve.\n\n5. Socialização: as turmas criam amizades e senso de equipe desde cedo.\n\nNa Forms Fitness as turmas são divididas por faixa etária e nível, com professores especializados em pedagogia aquática. Venha fazer uma aula experimental!",
+    "A natação é um dos esportes mais completos para o desenvolvimento infantil — e os benefícios vão muito além de aprender a nadar.\n\n1. Segurança: criança que nada tem autonomia e reduz drasticamente o risco de afogamento.\n\n2. Coordenação motora: os movimentos simétricos dos nados desenvolvem lateralidade e consciência corporal.\n\n3. Saúde respiratória: o controle de respiração fortalece o sistema cardiorrespiratório e ajuda crianças com asma.\n\n4. Disciplina e rotina: horários, sequências e metas ensinam responsabilidade de forma leve.\n\n5. Socialização: as turmas criam amizades e senso de equipe desde cedo.\n\nNa Forms Fitness as turmas são divididas por faixa etária e nível, com professores especializados em pedagogia aquática. Venha conhecer a academia!",
     "https://images.unsplash.com/photo-1600965962361-9035dbfd1c50?auto=format&fit=crop&w=900&q=70", "2026-07-03"],
    ["Hidroginástica: o treino de baixo impacto que cabe em qualquer idade",
     "Força, condicionamento e zero impacto nas articulações — conheça a modalidade queridinha da academia.",
-    "A hidroginástica é a prova de que treino sério pode (e deve) ser divertido. Dentro da água, o corpo fica mais leve: os exercícios fortalecem músculos e melhoram o condicionamento sem sobrecarregar joelhos e coluna.\n\nPor isso a modalidade é indicada para todas as idades — de jovens em recuperação de lesão a alunos na melhor idade que querem disposição para o dia a dia.\n\nOs benefícios aparecem rápido: mais fôlego, mais força, menos dores e uma turma que vira família.\n\nAs aulas na Forms Fitness acontecem em vários horários, sempre com professor dentro d'água e música para animar. Agende sua aula experimental gratuita!",
+    "A hidroginástica é a prova de que treino sério pode (e deve) ser divertido. Dentro da água, o corpo fica mais leve: os exercícios fortalecem músculos e melhoram o condicionamento sem sobrecarregar joelhos e coluna.\n\nPor isso a modalidade é indicada para todas as idades — de jovens em recuperação de lesão a alunos na melhor idade que querem disposição para o dia a dia.\n\nOs benefícios aparecem rápido: mais fôlego, mais força, menos dores e uma turma que vira família.\n\nAs aulas na Forms Fitness acontecem em vários horários, sempre com professor dentro d'água e música para animar. Venha conhecer a academia!",
     "https://images.unsplash.com/photo-1575052814086-f385e2e2ad1b?auto=format&fit=crop&w=900&q=70", "2026-06-24"]]
     .forEach((p, i) => db.prepare("INSERT INTO posts(title,slug,excerpt,content,image,date,sort) VALUES(?,?,?,?,?,?,?)")
       .run(p[0], slug(p[0]), p[1], p[2], p[3], p[4], i));
@@ -1135,7 +1135,7 @@ function publish() {
     { t: "A Academia — 33 anos formando nadadores", u: "/#academia", tipo: "Página", d: semTags(S.about_lead) },
     { t: "Preparação para o TAF", u: "/#taf", tipo: "Modalidade", d: "Preparação para o Teste de Aptidão Física de concursos: PM, Bombeiros e Forças Armadas, com professores experientes em Caruaru-PE." },
     { t: "Estrutura da academia", u: "/#estrutura", tipo: "Página", d: "As fotos da piscina, dos vestiários e dos espaços da Forms Fitness." },
-    { t: "Contato e aula experimental", u: "/#contato", tipo: "Página", d: `Fale com a Forms Fitness pelo WhatsApp ${S.whatsapp_display || ""} ou pelo e-mail ${S.contact_email || ""}.` },
+    { t: "Contato", u: "/#contato", tipo: "Página", d: `Fale com a Forms Fitness pelo WhatsApp ${S.whatsapp_display || ""} ou pelo e-mail ${S.contact_email || ""}.` },
     ...services.map((x) => ({ t: x.title, u: "/#modalidades", tipo: "Modalidade", d: semTags(x.text) })),
     ...posts.map((p) => ({ t: p.title, u: `/blog/${p.slug}/`, tipo: "Blog", d: semTags(p.excerpt) + " " + semTags(p.content).slice(0, 300) })),
     { t: "Matrícula online — Faça sua matrícula", u: "/matricula/", tipo: "Matrícula", d: "Faça a matrícula pela internet: escolha a turma, preencha os dados do aluno e do responsável e envie. A secretaria confirma pelo WhatsApp. Horário limite às 17h." },
@@ -1361,6 +1361,63 @@ const ARQUIVOS_PUBLICOS = new Set(["/index.html", "/robots.txt", "/sitemap.xml",
    ========================================================================== */
 require("./gestao/esquema").instalar({ db, getS, setS, hashSenha });
 prepararSessoes();
+
+/* ==========================================================================
+   A ACADEMIA NÃO TEM AULA EXPERIMENTAL (1.40.2, pedido de 11/12/2026)
+
+   O texto de fábrica prometia "aula experimental" no subtítulo do Contato e
+   no fim de duas matérias do blog. Trocar o padrão no código não basta: no
+   banco de produção esses textos JÁ ESTÃO GRAVADOS (o seed os escreveu na
+   instalação), e é do banco que a página é montada.
+
+   Troca só as frases de fábrica, palavra por palavra — texto que o cliente
+   escreveu não é reescrito por adivinhação. Se sobrar "aula experimental" em
+   algum outro lugar do banco, o registro diz onde, para alguém tirar à mão.
+
+   Roda AQUI (serviço subindo), e não no topo: o `--publicar` da entrega roda
+   como outro usuário, sem escrita no banco. E como esse `--publicar` acontece
+   ANTES de o serviço subir com esta versão, as páginas saíram com o texto
+   velho — por isso, se algo mudou, o serviço republica.
+   ========================================================================== */
+const TROCAS_SEM_EXPERIMENTAL = [
+  ["Agende sua aula experimental — a primeira braçada é por nossa conta.",
+   "Tire suas dúvidas sobre turmas, horários e matrícula — a gente responde pelo WhatsApp."],
+  ["Venha fazer uma aula experimental!", "Venha conhecer a academia!"],
+  ["Agende sua aula experimental gratuita!", "Venha conhecer a academia!"],
+];
+function tirarAulaExperimental() {
+  const trocar = (texto) => TROCAS_SEM_EXPERIMENTAL.reduce((t, [de, para]) => t.split(de).join(para), String(texto));
+  let mudou = 0;
+  for (const { key, value } of db.prepare("SELECT key, value FROM settings").all()) {
+    const novo = trocar(value);
+    if (novo !== value) { setS(key, novo); mudou++; }
+  }
+  for (const p of db.prepare("SELECT id, title, excerpt, content FROM posts").all()) {
+    const excerpt = trocar(p.excerpt || ""), content = trocar(p.content || "");
+    if (excerpt !== (p.excerpt || "") || content !== (p.content || "")) {
+      db.prepare("UPDATE posts SET excerpt=?, content=? WHERE id=?").run(excerpt, content, p.id);
+      mudou++;
+    }
+  }
+  const sobrou = [
+    ...db.prepare("SELECT key FROM settings WHERE value LIKE '%aula experimental%'").all().map((r) => "configuração " + r.key),
+    ...db.prepare("SELECT title FROM posts WHERE excerpt LIKE '%aula experimental%' OR content LIKE '%aula experimental%'").all()
+      .map((r) => "matéria “" + r.title + "”"),
+  ];
+  if (sobrou.length) console.warn("  ! ainda fala em aula experimental (tirar no painel): " + sobrou.join("; "));
+  return mudou;
+}
+try {
+  const trocados = tirarAulaExperimental();
+  if (trocados) {
+    publish();
+    console.log(`  · aula experimental tirada de ${trocados} texto(s) do banco; páginas republicadas`);
+  }
+} catch (e) {
+  /* Falhar aqui não pode derrubar o site: o pior caso é o texto velho
+     continuar na tela, que é como ele já estava. */
+  console.error("  ! não consegui tirar a aula experimental do banco:", e.message);
+}
 
 const gestao = require("./gestao/rotas").criar({
   db, getS, setS, hashSenha, confereSenha, htmlLimpo, readBody, json, ipDoCliente,

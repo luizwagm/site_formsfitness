@@ -125,6 +125,13 @@ dialog.g-dlg::backdrop{background:rgba(14,42,74,.45)}
 .gf .obrig::after{content:" *";color:var(--red)}
 .gf-nota{font-size:.82rem;color:var(--muted);background:#f2f8fd;border-radius:10px;padding:.55rem .8rem;margin:.6rem 0 0}
 .gf-nota--alerta{background:#fff3cd;color:#6b4a00}
+/* (1.40.1) A recusa do cadastro, FIXA no alto da ficha, e os campos que faltam
+   em vermelho — antes era um aviso de 3 segundos e nenhum campo marcado. */
+.gf-nota--erro{background:#fdecee;color:#7d1020;border:1px solid #f3b8c0;margin:0 0 .8rem}
+.gf-nota--erro ul{margin:.35rem 0 .2rem 1.1rem;padding:0}
+.gf-nota--erro p{margin:.45rem 0 0}
+.gf-erros__ir{display:flex;flex-wrap:wrap;gap:.35rem}
+.campo-erro,.lb__caixa.campo-erro{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(200,30,45,.16)!important}
 /* A coluna da direita cabe os DOIS documentos lado a lado (1.28.0): com eles
    empilhados ela tinha o dobro da altura do formulário ao lado, e sobrava um
    vazio enorme no meio da ficha. */
